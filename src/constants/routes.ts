@@ -97,6 +97,20 @@ export function getParentRoutePath(pathname: string): AppRoutePath {
   return APP_ROUTES.HOME;
 }
 
+export function getRouteBreadcrumbPaths(pathname: string): AppRoutePath[] {
+  const normalized = normalizeRoutePath(pathname);
+  if (normalized === APP_ROUTES.HOME) {
+    return [APP_ROUTES.HOME];
+  }
+  if (isRouteDetailPath(normalized)) {
+    return [APP_ROUTES.HOME, APP_ROUTES.ROUTES, APP_ROUTES.ROUTE_DETAIL];
+  }
+  if (isKnownStaticRoute(normalized)) {
+    return [APP_ROUTES.HOME, normalized as AppRoutePath];
+  }
+  return [APP_ROUTES.HOME];
+}
+
 
 
 
