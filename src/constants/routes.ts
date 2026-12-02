@@ -111,6 +111,18 @@ export function getRouteBreadcrumbPaths(pathname: string): AppRoutePath[] {
   return [APP_ROUTES.HOME];
 }
 
+/** Strip query string and hash fragment from a URL/path and normalize leading/trailing slashes. */
+export function stripRouteQueryAndHash(pathname: string): string {
+  const withoutHash = pathname.split("#")[0] ?? "";
+  const withoutQuery = withoutHash.split("?")[0] ?? "";
+  return normalizeRoutePath(withoutQuery);
+}
+
+/** Compare two route paths after stripping query strings, hash fragments, and trailing slashes. */
+export function isSameRoutePath(pathA: string, pathB: string): boolean {
+  return stripRouteQueryAndHash(pathA) === stripRouteQueryAndHash(pathB);
+}
+
 
 
 
