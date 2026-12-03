@@ -23,7 +23,7 @@ export function normalizeRoutePath(pathname: string): string {
 }
 
 export function extractRouteSlug(pathname: string): string | null {
-  const normalized = normalizeRoutePath(pathname);
+  const normalized = stripRouteQueryAndHash(pathname);
   const prefix = `${APP_ROUTES.ROUTES}/`;
   if (!normalized.startsWith(prefix)) {
     return null;
@@ -40,8 +40,8 @@ export function extractRouteSlug(pathname: string): string | null {
 }
 
 export function isRouteActive(currentPathname: string, targetRoute: string): boolean {
-  const normalizedCurrent = normalizeRoutePath(currentPathname);
-  const normalizedTarget = normalizeRoutePath(targetRoute);
+  const normalizedCurrent = stripRouteQueryAndHash(currentPathname);
+  const normalizedTarget = stripRouteQueryAndHash(targetRoute);
   if (normalizedTarget === APP_ROUTES.HOME) {
     return normalizedCurrent === APP_ROUTES.HOME;
   }
@@ -55,7 +55,7 @@ export function buildRoutePathWithQuery(
   basePath: string,
   params?: Record<string, string | number | boolean | null | undefined>,
 ): string {
-  const normalizedBase = normalizeRoutePath(basePath);
+  const normalizedBase = stripRouteQueryAndHash(basePath);
   if (!params) {
     return normalizedBase;
   }
@@ -83,7 +83,7 @@ const STATIC_APP_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 export function isKnownStaticRoute(pathname: string): boolean {
-  return STATIC_APP_ROUTES.has(normalizeRoutePath(pathname));
+  return STATIC_APP_ROUTES.has(stripRouteQueryAndHash(pathname));
 }
 
 export function isValidAppRoute(pathname: string): boolean {
@@ -98,7 +98,7 @@ export function getParentRoutePath(pathname: string): AppRoutePath {
 }
 
 export function getRouteBreadcrumbPaths(pathname: string): AppRoutePath[] {
-  const normalized = normalizeRoutePath(pathname);
+  const normalized = stripRouteQueryAndHash(pathname);
   if (normalized === APP_ROUTES.HOME) {
     return [APP_ROUTES.HOME];
   }
@@ -116,6 +116,27 @@ export function stripRouteQueryAndHash(pathname: string): string {
   const withoutHash = pathname.split("#")[0] ?? "";
   const withoutQuery = withoutHash.split("?")[0] ?? "";
   return normalizeRoutePath(withoutQuery);
+}
+
+/** Extract query parameters from a route path or URL string. */
+export function extractRouteQueryParams(pathname: string): Record<string, string> {
+  const withoutHash = pathname.split("#")[0] ?? "";
+  const queryIndex = withoutHash.indexOf("?");
+  if (queryIndex === -1) {
+    return {};
+  }
+  const searchParams = new URLSearchParams(withoutHash.slice(queryIndex + 1));
+  return Object.fromEntries(searchParams.entries());
+}
+
+/** Extract the hash fragment (without the leading `#`) from a route path, or null if absent. */
+export function getRouteHash(pathname: string): string | null {
+  const hashIndex = pathname.indexOf("#");
+  if (hashIndex === -1) {
+    return null;
+  }
+  const fragment = pathname.slice(hashIndex + 1).trim();
+  return fragment || null;
 }
 
 /** Compare two route paths after stripping query strings, hash fragments, and trailing slashes. */

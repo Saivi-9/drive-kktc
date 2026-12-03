@@ -13,9 +13,10 @@ const links = [
 ];
 
 export default function Navbar() {
-  const [open, setOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const open = openPath === location.pathname;
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -23,10 +24,6 @@ export default function Navbar() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [location.pathname]);
 
   return (
     <header
@@ -70,7 +67,7 @@ export default function Navbar() {
           </nav>
 
           <button
-            onClick={() => setOpen((current) => !current)}
+            onClick={() => setOpenPath((current) => (current === location.pathname ? null : location.pathname))}
             className="inline-flex h-12 w-12 items-center justify-center rounded-3xl bg-white text-slate-900 shadow-lg shadow-slate-200/60 md:hidden"
             aria-label="Toggle navigation"
             aria-expanded={open}
@@ -88,13 +85,13 @@ export default function Navbar() {
               <Link
                 key={link.to}
                 to={link.to}
-                onClick={() => setOpen(false)}
+                onClick={() => setOpenPath(null)}
                 className="rounded-3xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
               >
                 {link.label}
               </Link>
             ))}
-            <Link to="/contact" onClick={() => setOpen(false)}>
+            <Link to="/contact" onClick={() => setOpenPath(null)}>
               <Button variant="primary" className="w-full">
                 Enquire now
               </Button>
