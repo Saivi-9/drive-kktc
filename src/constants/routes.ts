@@ -144,6 +144,24 @@ export function isSameRoutePath(pathA: string, pathB: string): boolean {
   return stripRouteQueryAndHash(pathA) === stripRouteQueryAndHash(pathB);
 }
 
+/** Split a route pathname into normalized non-empty path segments. */
+export function getRoutePathSegments(pathname: string): string[] {
+  const clean = stripRouteQueryAndHash(pathname);
+  return clean === "/" ? [] : clean.slice(1).split("/").filter(Boolean);
+}
+
+/** Merge new query parameters onto an existing route path, removing nullish or empty values. */
+export function mergeRouteQueryParams(
+  pathname: string,
+  updates: Record<string, string | number | boolean | null | undefined>,
+): string {
+  const existing = extractRouteQueryParams(pathname);
+  const merged: Record<string, string | number | boolean | null | undefined> = { ...existing, ...updates };
+  const hash = getRouteHash(pathname);
+  const nextPath = buildRoutePathWithQuery(pathname, merged);
+  return hash ? `${nextPath}#${hash}` : nextPath;
+}
+
 
 
 
