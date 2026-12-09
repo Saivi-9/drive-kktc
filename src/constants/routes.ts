@@ -162,6 +162,20 @@ export function mergeRouteQueryParams(
   return hash ? `${nextPath}#${hash}` : nextPath;
 }
 
+/** Replace or remove the hash fragment on a route path while preserving its path and query string. */
+export function buildRoutePathWithHash(pathname: string, hash: string | null | undefined): string {
+  const existingParams = extractRouteQueryParams(pathname);
+  const baseWithQuery = buildRoutePathWithQuery(pathname, existingParams);
+  const normalizedHash = (hash ?? "").trim().replace(/^#+/, "");
+  return normalizedHash ? `${baseWithQuery}#${normalizedHash}` : baseWithQuery;
+}
+
+/** Validate that a route slug is non-empty and contains only URL-friendly characters. */
+export function isValidRouteSlug(slug: string): boolean {
+  const trimmed = slug.trim();
+  return trimmed.length > 0 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(trimmed);
+}
+
 
 
 
