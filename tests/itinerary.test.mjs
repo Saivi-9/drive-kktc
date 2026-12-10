@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildItineraryFilename,
+  formatRouteItineraryMarkdown,
+  formatRouteShareSummary,
+  parseDistanceKm,
+} from "../src/lib/itinerary.ts";
+
+const sampleRoute = {
+  id: "coastal-castles",
+  slug: "coastal-castles",
+  title: "Coastal Castles & Seaside Villages",
+  category: "History & Coast",
+  themes: ["Culture", "Photography"],
+  difficulty: "Easy",
+  duration: "1 day",
+  distance: "185 km",
+  drivingTime: "5h 15m",
+  walkingTime: "1h 30m",
+  bestSeason: "Spring to Autumn",
+  budget: "Moderate",
+  elevation: "210 m",
+  weather: "Sunny with sea breeze",
+  heroImage: "https://example.com/hero.jpg",
+  overview: "Trace the northern coast from Kyrenia harbour to quiet seaside villages.",
+  highlights: ["Kyrenia harbour sunrise"],
+  tags: ["Family", "Culture"],
+  gallery: [],
+  stops: [
+    {
+      id: "kyrenia-harbour",
+      name: "Kyrenia Harbour",
+      description: "Boats beneath castle walls.",
+      coordinates: { lat: 35.3344, lng: 33.3209 },
+      image: "https://example.com/harbour.jpg",
+      hours: "Open all day",
+      fee: "Free",
+      parking: "Street parking nearby",
+      access: "Accessible promenade",
+      duration: "45 min",
+      tips: ["Arrive early for peaceful light."],
+      nearby: ["Kyrenia Castle"],
+    },
+  ],
+  itinerary: [
+    { time: "Morning", title: "Harbour stroll and breakfast" },
+    { time: "Golden Hour", title: "Cape sunset" },
+  ],
+  facts: {
+    stops: 1,
+    photoSpots: 3,
+    restaurants: 2,
+    heritageSites: 1,
+    fuelStops: 1,
+  },
+  travelTips: ["Carry cash for local village cafes."],
+  relatedRouteIds: [],
+};
+
+test("parseDistanceKm parses integer, decimal, and invalid strings safely", () => {
+  assert.equal(parseDistanceKm("185 km"), 185);
+  assert.equal(parseDistanceKm(" 92.5 km "), 92.5);
+  assert.equal(parseDistanceKm("unknown"), 0);
+});
+
+test("buildItineraryFilename normalizes route slugs safely", () => {
+  assert.equal(buildItineraryFilename("coastal-castles"), "coastal-castles-itinerary.md");
+  assert.equal(buildItineraryFilename("  Karpaz / Wild!! "), "karpaz-wild-itinerary.md");
+  assert.equal(buildItineraryFilename("..."), "route-itinerary.md");
+});
+
+test("formatRouteShareSummary formats overview, stops, and optional share URL", () => {
+  const withoutUrl = formatRouteShareSummary(sampleRoute);
+  assert.match(withoutUrl, /Coastal Castles & Seaside Villages \(History & Coast\)/);
+  assert.match(withoutUrl, /1\. Kyrenia Harbour \(45 min\)/);
+  assert.equal(withoutUrl.includes("Route link:"), false);
+
+  const withUrl = formatRouteShareSummary(sampleRoute, " https://drivekktc.com/routes/coastal-castles ");
+  assert.match(withUrl, /Route link: https:\/\/drivekktc\.com\/routes\/coastal-castles/);
+});
+
+test("formatRouteItineraryMarkdown outputs structured Markdown sections", () => {
+  const md = formatRouteItineraryMarkdown(sampleRoute);
+  assert.match(md, /^# Coastal Castles & Seaside Villages/);
+  assert.match(md, /## Route Timeline/);
+  assert.match(md, /- \*\*Morning:\*\* Harbour stroll and breakfast/);
+  assert.match(md, /### 1\. Kyrenia Harbour/);
+  assert.match(md, /- \*\*Hours:\*\* Open all day/);
+  assert.match(md, /## Travel Tips/);
+  assert.match(md, /- Carry cash for local village cafes\./);
+});

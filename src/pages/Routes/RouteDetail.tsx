@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from "react-leaflet";
@@ -8,6 +8,11 @@ import Container from "../../components/ui/Container";
 import SectionTitle from "../../components/ui/SectionTitle";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
+import {
+  buildItineraryFilename,
+  formatRouteItineraryMarkdown,
+  formatRouteShareSummary,
+} from "../../lib/itinerary";
 
 const markerIcon = divIcon({
   className: "custom-route-marker",
@@ -17,15 +22,51 @@ const markerIcon = divIcon({
 export default function RouteDetail() {
   const { slug } = useParams();
   const route = useMemo(() => routes.find((item) => item.slug === slug), [slug]);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    if (copyStatus === "idle") return;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2400);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
 
   if (!route) {
     return (
       <Container className="py-24">
         <SectionTitle title="Route not found" subtitle="We could not locate that route" />
         <p className="mt-4 text-slate-600">Please choose a different route from our collection.</p>
+        <div className="mt-8">
+          <Link to="/routes">
+            <Button variant="outline">Browse all routes</Button>
+          </Link>
+        </div>
       </Container>
     );
   }
+
+  const handleCopyRoute = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : undefined;
+    const summary = formatRouteShareSummary(route, shareUrl);
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  };
+
+  const handleDownloadItinerary = () => {
+    const markdown = formatRouteItineraryMarkdown(route);
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = buildItineraryFilename(route.slug);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const polyline = route.stops.map((stop) => [stop.coordinates.lat, stop.coordinates.lng] as [number, number]);
 
@@ -109,8 +150,23 @@ export default function RouteDetail() {
               ))}
             </div>
             <div className="mt-10 flex flex-col gap-4">
-              <Button className="w-full">Copy route</Button>
-              <Button variant="outline" className="w-full">Download itinerary</Button>
+              <Button className="w-full" onClick={handleCopyRoute}>
+                {copyStatus === "copied"
+                  ? "Copied route summary!"
+                  : copyStatus === "failed"
+                    ? "Copy unavailable"
+                    : "Copy route"}
+              </Button>
+              <Button variant="outline" className="w-full" onClick={handleDownloadItinerary}>
+                Download itinerary
+              </Button>
+              <p className="sr-only" role="status" aria-live="polite">
+                {copyStatus === "copied"
+                  ? "Route summary copied to clipboard."
+                  : copyStatus === "failed"
+                    ? "Clipboard access unavailable."
+                    : ""}
+              </p>
             </div>
           </Card>
         </section>

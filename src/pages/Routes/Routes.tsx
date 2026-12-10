@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
 import { routes } from "../../data/routes";
+import { parseDistanceKm } from "../../lib/itinerary";
 import Container from "../../components/ui/Container";
 import SectionTitle from "../../components/ui/SectionTitle";
 import Button from "../../components/ui/Button";
@@ -31,7 +32,7 @@ export default function RoutesPage() {
           return a.duration.localeCompare(b.duration);
         }
         if (sortKey === "distance") {
-          return parseInt(a.distance) - parseInt(b.distance);
+          return parseDistanceKm(a.distance) - parseDistanceKm(b.distance);
         }
         return a.title.localeCompare(b.title);
       });
