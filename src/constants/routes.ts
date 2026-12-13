@@ -176,6 +176,22 @@ export function isValidRouteSlug(slug: string): boolean {
   return trimmed.length > 0 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(trimmed);
 }
 
+/** Remove one or more query parameter keys from a route path while preserving remaining params and hash. */
+export function removeRouteQueryParams(pathname: string, keysToRemove: readonly string[]): string {
+  const updates: Record<string, null> = {};
+  for (const key of keysToRemove) {
+    updates[key] = null;
+  }
+  return mergeRouteQueryParams(pathname, updates);
+}
+
+/** Build a canonical absolute URL by combining an origin with a normalized query-free, hash-free path. */
+export function getCanonicalRouteUrl(origin: string, pathname: string): string {
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const cleanPath = stripRouteQueryAndHash(pathname);
+  return `${cleanOrigin}${cleanPath}`;
+}
+
 
 
 
