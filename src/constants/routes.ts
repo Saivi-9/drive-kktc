@@ -192,6 +192,19 @@ export function getCanonicalRouteUrl(origin: string, pathname: string): string {
   return `${cleanOrigin}${cleanPath}`;
 }
 
+/** Check whether a route path contains a specific query parameter key. */
+export function hasRouteQueryParam(pathname: string, key: string): boolean {
+  const trimmedKey = key.trim();
+  if (!trimmedKey) return false;
+  const params = extractRouteQueryParams(pathname);
+  return Object.prototype.hasOwnProperty.call(params, trimmedKey);
+}
+
+/** Return the number of non-empty path segments for a normalized route path (0 for root "/"). */
+export function getRoutePathDepth(pathname: string): number {
+  return getRoutePathSegments(pathname).length;
+}
+
 
 
 
