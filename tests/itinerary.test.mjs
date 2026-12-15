@@ -2,9 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildItineraryFilename,
+  estimateRouteTotalMinutes,
+  formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
   parseDistanceKm,
+  parseDurationMinutes,
 } from "../src/lib/itinerary.ts";
 
 const sampleRoute = {
@@ -89,4 +92,21 @@ test("formatRouteItineraryMarkdown outputs structured Markdown sections", () => 
   assert.match(md, /- \*\*Hours:\*\* Open all day/);
   assert.match(md, /## Travel Tips/);
   assert.match(md, /- Carry cash for local village cafes\./);
+});
+
+test("parseDurationMinutes parses hours, minutes, and invalid strings safely", () => {
+  assert.equal(parseDurationMinutes("5h 15m"), 315);
+  assert.equal(parseDurationMinutes("45 min"), 45);
+  assert.equal(parseDurationMinutes("2.5 hours"), 150);
+  assert.equal(parseDurationMinutes("  "), 0);
+  assert.equal(parseDurationMinutes("varies"), 0);
+});
+
+test("estimateRouteTotalMinutes and formatMinutesLabel summarize total active time", () => {
+  const totalMinutes = estimateRouteTotalMinutes(sampleRoute);
+  assert.equal(totalMinutes, 405);
+  assert.equal(formatMinutesLabel(totalMinutes), "6h 45m");
+  assert.equal(formatMinutesLabel(45), "45m");
+  assert.equal(formatMinutesLabel(120), "2h");
+  assert.equal(formatMinutesLabel(-10), "0m");
 });

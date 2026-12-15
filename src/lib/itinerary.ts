@@ -11,6 +11,61 @@ export function parseDistanceKm(distanceText: string): number {
 }
 
 /**
+ * Parse human-readable duration strings (e.g. "5h 15m", "45 min", "2 hours") into total minutes.
+ */
+export function parseDurationMinutes(durationText: string): number {
+  const normalized = durationText.trim().toLowerCase();
+  if (!normalized) return 0;
+
+  let totalMinutes = 0;
+  let matched = false;
+
+  const hoursMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
+  if (hoursMatch) {
+    const hours = Number.parseFloat(hoursMatch[1]);
+    if (Number.isFinite(hours) && hours >= 0) {
+      totalMinutes += Math.round(hours * 60);
+      matched = true;
+    }
+  }
+
+  const minutesMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)\b/);
+  if (minutesMatch) {
+    const minutes = Number.parseFloat(minutesMatch[1]);
+    if (Number.isFinite(minutes) && minutes >= 0) {
+      totalMinutes += Math.round(minutes);
+      matched = true;
+    }
+  }
+
+  return matched ? totalMinutes : 0;
+}
+
+/**
+ * Estimate combined driving and walking duration in minutes for a route.
+ */
+export function estimateRouteTotalMinutes(
+  route: Pick<Route, "drivingTime" | "walkingTime">,
+): number {
+  return parseDurationMinutes(route.drivingTime) + parseDurationMinutes(route.walkingTime);
+}
+
+/**
+ * Format a total minute count into a concise hours/minutes label (e.g. "6h 45m", "45m", "2h").
+ */
+export function formatMinutesLabel(totalMinutes: number): string {
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) {
+    return "0m";
+  }
+  const rounded = Math.round(totalMinutes);
+  const hours = Math.floor(rounded / 60);
+  const minutes = rounded % 60;
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}
+
+/**
  * Build a safe, lowercase filename for exporting a route's Markdown itinerary.
  */
 export function buildItineraryFilename(slug: string): string {
