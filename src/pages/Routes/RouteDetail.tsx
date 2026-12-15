@@ -10,6 +10,8 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import {
   buildItineraryFilename,
+  estimateRouteTotalMinutes,
+  formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
 } from "../../lib/itinerary";
@@ -142,6 +144,7 @@ export default function RouteDetail() {
                 { label: "Elevation gain", value: route.elevation },
                 { label: "Average weather", value: route.weather },
                 { label: "Walking time", value: route.walkingTime },
+                { label: "Total active time", value: formatMinutesLabel(estimateRouteTotalMinutes(route)) },
               ].map((item) => (
                 <div key={item.label} className="rounded-3xl bg-slate-50 p-5">
                   <p className="text-sm uppercase tracking-[0.35em] text-slate-500">{item.label}</p>
