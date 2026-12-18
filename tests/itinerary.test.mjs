@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import {
   buildItineraryFilename,
   estimateRouteTotalMinutes,
+  filterAndSortRoutes,
   formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
   parseDistanceKm,
   parseDurationMinutes,
+  summarizeStopAccessAndFees,
 } from "../src/lib/itinerary.ts";
 
 const sampleRoute = {
@@ -109,4 +111,69 @@ test("estimateRouteTotalMinutes and formatMinutesLabel summarize total active ti
   assert.equal(formatMinutesLabel(45), "45m");
   assert.equal(formatMinutesLabel(120), "2h");
   assert.equal(formatMinutesLabel(-10), "0m");
+});
+
+test("filterAndSortRoutes filters and sorts numerically without mutating input", () => {
+  const shortRoute = {
+    ...sampleRoute,
+    id: "karpaz-breeze",
+    slug: "karpaz-breeze",
+    title: "A Karpaz Breeze",
+    category: "Nature",
+    difficulty: "Moderate",
+    distance: "80 km",
+    drivingTime: "2h 0m",
+    walkingTime: "30 min",
+    overview: "Wild donkeys and quiet dunes.",
+  };
+  const catalog = [sampleRoute, shortRoute];
+
+  assert.deepEqual(
+    filterAndSortRoutes(catalog, { sortKey: "duration" }).map((r) => r.id),
+    ["karpaz-breeze", "coastal-castles"],
+  );
+  assert.deepEqual(
+    filterAndSortRoutes(catalog, { sortKey: "distance" }).map((r) => r.id),
+    ["karpaz-breeze", "coastal-castles"],
+  );
+  assert.deepEqual(
+    filterAndSortRoutes(catalog, { sortKey: "title" }).map((r) => r.id),
+    ["karpaz-breeze", "coastal-castles"],
+  );
+  assert.deepEqual(
+    filterAndSortRoutes(catalog, { search: "  dunes ", category: "Nature", difficulty: "Moderate" }).map((r) => r.id),
+    ["karpaz-breeze"],
+  );
+  assert.deepEqual(
+    catalog.map((r) => r.id),
+    ["coastal-castles", "karpaz-breeze"],
+  );
+});
+
+test("summarizeStopAccessAndFees counts free vs paid stops and total stop minutes", () => {
+  const multiStopRoute = {
+    stops: [
+      ...sampleRoute.stops,
+      {
+        ...sampleRoute.stops[0],
+        id: "bellapais-abbey",
+        name: "Bellapais Abbey",
+        fee: "70 TRY",
+        duration: "1h 15m",
+      },
+    ],
+  };
+
+  assert.deepEqual(summarizeStopAccessAndFees(multiStopRoute), {
+    totalStops: 2,
+    freeStops: 1,
+    paidStops: 1,
+    totalStopMinutes: 120,
+  });
+  assert.deepEqual(summarizeStopAccessAndFees({ stops: [] }), {
+    totalStops: 0,
+    freeStops: 0,
+    paidStops: 0,
+    totalStopMinutes: 0,
+  });
 });

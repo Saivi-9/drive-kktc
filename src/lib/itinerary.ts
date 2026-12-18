@@ -1,5 +1,21 @@
 import type { Route } from "../types/route.ts";
 
+export type RouteCatalogSortKey = "duration" | "distance" | "title";
+
+export interface RouteCatalogQuery {
+  search?: string;
+  category?: string;
+  difficulty?: string;
+  sortKey?: RouteCatalogSortKey;
+}
+
+export interface RouteStopHighlights {
+  totalStops: number;
+  freeStops: number;
+  paidStops: number;
+  totalStopMinutes: number;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -142,4 +158,60 @@ export function formatRouteItineraryMarkdown(route: Route): string {
   }
 
   return lines.join("\n") + "\n";
+}
+
+/**
+ * Filter and sort routes without mutating the input array, using numeric duration/distance comparisons.
+ */
+export function filterAndSortRoutes(
+  catalog: readonly Route[],
+  query: RouteCatalogQuery = {},
+): Route[] {
+  const search = (query.search ?? "").trim().toLowerCase();
+  const category = query.category ?? "All";
+  const difficulty = query.difficulty ?? "All";
+  const sortKey = query.sortKey ?? "duration";
+
+  return catalog
+    .filter((route) => {
+      const matchesSearch =
+        !search ||
+        route.title.toLowerCase().includes(search) ||
+        route.overview.toLowerCase().includes(search);
+      const matchesCategory = category === "All" || route.category === category;
+      const matchesDifficulty = difficulty === "All" || route.difficulty === difficulty;
+      return matchesSearch && matchesCategory && matchesDifficulty;
+    })
+    .sort((a, b) => {
+      if (sortKey === "duration") {
+        return estimateRouteTotalMinutes(a) - estimateRouteTotalMinutes(b) || a.title.localeCompare(b.title);
+      }
+      if (sortKey === "distance") {
+        return parseDistanceKm(a.distance) - parseDistanceKm(b.distance) || a.title.localeCompare(b.title);
+      }
+      return a.title.localeCompare(b.title);
+    });
+}
+
+/**
+ * Summarize free/paid stop counts and cumulative suggested stop time for a route.
+ */
+export function summarizeStopAccessAndFees(route: Pick<Route, "stops">): RouteStopHighlights {
+  let freeStops = 0;
+  let totalStopMinutes = 0;
+
+  for (const stop of route.stops) {
+    if (stop.fee.trim().toLowerCase().includes("free")) {
+      freeStops += 1;
+    }
+    totalStopMinutes += parseDurationMinutes(stop.duration);
+  }
+
+  const totalStops = route.stops.length;
+  return {
+    totalStops,
+    freeStops,
+    paidStops: totalStops - freeStops,
+    totalStopMinutes,
+  };
 }

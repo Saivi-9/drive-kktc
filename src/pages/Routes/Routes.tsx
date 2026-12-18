@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
 import { routes } from "../../data/routes";
-import { parseDistanceKm } from "../../lib/itinerary";
+import { filterAndSortRoutes, type RouteCatalogSortKey } from "../../lib/itinerary";
 import Container from "../../components/ui/Container";
 import SectionTitle from "../../components/ui/SectionTitle";
 import Button from "../../components/ui/Button";
@@ -17,25 +17,15 @@ export default function RoutesPage() {
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
   const [showMap, setShowMap] = useState(false);
-  const [sortKey, setSortKey] = useState("duration");
+  const [sortKey, setSortKey] = useState<RouteCatalogSortKey>("duration");
 
   const filteredRoutes = useMemo(() => {
-    return routes
-      .filter((route) => {
-        const matchesSearch = route.title.toLowerCase().includes(search.toLowerCase()) || route.overview.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === "All" || route.category === category;
-        const matchesDifficulty = difficulty === "All" || route.difficulty === difficulty;
-        return matchesSearch && matchesCategory && matchesDifficulty;
-      })
-      .sort((a, b) => {
-        if (sortKey === "duration") {
-          return a.duration.localeCompare(b.duration);
-        }
-        if (sortKey === "distance") {
-          return parseDistanceKm(a.distance) - parseDistanceKm(b.distance);
-        }
-        return a.title.localeCompare(b.title);
-      });
+    return filterAndSortRoutes(routes, {
+      search,
+      category,
+      difficulty,
+      sortKey,
+    });
   }, [search, category, difficulty, sortKey]);
 
   return (
