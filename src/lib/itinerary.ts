@@ -16,6 +16,17 @@ export interface RouteStopHighlights {
   totalStopMinutes: number;
 }
 
+export interface RouteFuelCostOptions {
+  litersPer100Km?: number;
+  pricePerLiter?: number;
+}
+
+export interface RouteFuelCostEstimate {
+  distanceKm: number;
+  estimatedLiters: number;
+  estimatedCost: number;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -214,4 +225,80 @@ export function summarizeStopAccessAndFees(route: Pick<Route, "stops">): RouteSt
     paidStops: totalStops - freeStops,
     totalStopMinutes,
   };
+}
+
+/**
+ * Estimate fuel consumption (litres) and cost from a route's distance string.
+ */
+export function estimateRouteFuelCost(
+  distanceText: string,
+  options: RouteFuelCostOptions = {},
+): RouteFuelCostEstimate {
+  const distanceKm = parseDistanceKm(distanceText);
+  const litersPer100Km =
+    options.litersPer100Km !== undefined &&
+    Number.isFinite(options.litersPer100Km) &&
+    options.litersPer100Km > 0
+      ? options.litersPer100Km
+      : 7.5;
+  const pricePerLiter =
+    options.pricePerLiter !== undefined &&
+    Number.isFinite(options.pricePerLiter) &&
+    options.pricePerLiter >= 0
+      ? options.pricePerLiter
+      : 1.45;
+
+  const liters = (distanceKm / 100) * litersPer100Km;
+  return {
+    distanceKm,
+    estimatedLiters: Math.round(liters * 10) / 10,
+    estimatedCost: Math.round(liters * pricePerLiter * 100) / 100,
+  };
+}
+
+/**
+ * Filter routes by target travel season (case-insensitive), matching year-round routes for any season.
+ */
+export function filterRoutesBySeason(catalog: readonly Route[], season: string): Route[] {
+  const normalized = season.trim().toLowerCase();
+  if (!normalized || normalized === "all") {
+    return [...catalog];
+  }
+
+  return catalog.filter((route) => {
+    const bestSeason = route.bestSeason.trim().toLowerCase();
+    return (
+      bestSeason.includes(normalized) ||
+      bestSeason.includes("year-round") ||
+      bestSeason.includes("all year")
+    );
+  });
+}
+
+/**
+ * Resolve unique related routes from the catalog in order, skipping self-references and unknown IDs.
+ */
+export function findRelatedRoutes(
+  catalog: readonly Route[],
+  route: Pick<Route, "id" | "relatedRouteIds">,
+): Route[] {
+  if (!route.relatedRouteIds.length) {
+    return [];
+  }
+
+  const byId = new Map(catalog.map((item) => [item.id, item]));
+  const seen = new Set<string>([route.id]);
+  const resolved: Route[] = [];
+
+  for (const relatedId of route.relatedRouteIds) {
+    const id = relatedId.trim();
+    if (!id || seen.has(id)) continue;
+    const match = byId.get(id);
+    if (match) {
+      seen.add(id);
+      resolved.push(match);
+    }
+  }
+
+  return resolved;
 }

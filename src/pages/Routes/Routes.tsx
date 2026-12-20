@@ -3,7 +3,12 @@ import { Helmet } from "react-helmet-async";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
 import { routes } from "../../data/routes";
-import { filterAndSortRoutes, type RouteCatalogSortKey } from "../../lib/itinerary";
+import {
+  estimateRouteFuelCost,
+  filterAndSortRoutes,
+  summarizeStopAccessAndFees,
+  type RouteCatalogSortKey,
+} from "../../lib/itinerary";
 import Container from "../../components/ui/Container";
 import SectionTitle from "../../components/ui/SectionTitle";
 import Button from "../../components/ui/Button";
@@ -143,11 +148,15 @@ export default function RoutesPage() {
                     <div className="mt-6 grid gap-3 sm:grid-cols-2 text-sm text-slate-600">
                       <div className="rounded-3xl bg-slate-50 p-4">
                         <p className="font-semibold text-slate-900">Distance</p>
-                        <p className="mt-1">{route.distance}</p>
+                        <p className="mt-1">
+                          {route.distance} (~{estimateRouteFuelCost(route.distance).estimatedLiters.toFixed(1)} L)
+                        </p>
                       </div>
                       <div className="rounded-3xl bg-slate-50 p-4">
                         <p className="font-semibold text-slate-900">Best season</p>
-                        <p className="mt-1">{route.bestSeason}</p>
+                        <p className="mt-1">
+                          {route.bestSeason} · {summarizeStopAccessAndFees(route).totalStops} stops
+                        </p>
                       </div>
                     </div>
                     <div className="mt-6 flex flex-wrap gap-3">
