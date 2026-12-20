@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildItineraryFilename,
+  estimateRouteFuelCost,
   estimateRouteTotalMinutes,
   filterAndSortRoutes,
+  filterRoutesBySeason,
+  findRelatedRoutes,
   formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
@@ -176,4 +179,66 @@ test("summarizeStopAccessAndFees counts free vs paid stops and total stop minute
     paidStops: 0,
     totalStopMinutes: 0,
   });
+});
+
+test("estimateRouteFuelCost parses distance strings and estimates liters and cost", () => {
+  assert.deepEqual(estimateRouteFuelCost("100 km"), {
+    distanceKm: 100,
+    estimatedLiters: 7.5,
+    estimatedCost: 10.88,
+  });
+  assert.deepEqual(
+    estimateRouteFuelCost("200 km", { litersPer100Km: 6, pricePerLiter: 1.5 }),
+    {
+      distanceKm: 200,
+      estimatedLiters: 12,
+      estimatedCost: 18,
+    },
+  );
+  assert.deepEqual(estimateRouteFuelCost("unknown"), {
+    distanceKm: 0,
+    estimatedLiters: 0,
+    estimatedCost: 0,
+  });
+});
+
+test("filterRoutesBySeason matches specific seasons and year-round routes without mutating input", () => {
+  const yearRoundRoute = {
+    ...sampleRoute,
+    id: "nicosia-heritage",
+    bestSeason: "Year-round",
+  };
+  const winterRoute = {
+    ...sampleRoute,
+    id: "mountain-mist",
+    bestSeason: "Winter & Early Spring",
+  };
+  const catalog = [sampleRoute, yearRoundRoute, winterRoute];
+
+  assert.equal(filterRoutesBySeason(catalog, "All").length, 3);
+  assert.deepEqual(
+    filterRoutesBySeason(catalog, "autumn").map((r) => r.id),
+    ["coastal-castles", "nicosia-heritage"],
+  );
+  assert.deepEqual(
+    filterRoutesBySeason(catalog, "Winter").map((r) => r.id),
+    ["nicosia-heritage", "mountain-mist"],
+  );
+});
+
+test("findRelatedRoutes resolves valid unique IDs in order and ignores self or missing IDs", () => {
+  const routeB = { ...sampleRoute, id: "karpaz-wild", relatedRouteIds: [] };
+  const routeC = { ...sampleRoute, id: "kyrenia-ridge", relatedRouteIds: [] };
+  const routeA = {
+    ...sampleRoute,
+    id: "coastal-castles",
+    relatedRouteIds: ["coastal-castles", "karpaz-wild", "missing", "karpaz-wild", " kyrenia-ridge "],
+  };
+
+  const related = findRelatedRoutes([routeA, routeB, routeC], routeA);
+  assert.deepEqual(
+    related.map((r) => r.id),
+    ["karpaz-wild", "kyrenia-ridge"],
+  );
+  assert.deepEqual(findRelatedRoutes([routeA, routeB], routeB), []);
 });
