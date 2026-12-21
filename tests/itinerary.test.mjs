@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildGoogleMapsDirectionsUrl,
   buildItineraryFilename,
+  calculateHaversineKm,
+  computeRouteMapBounds,
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
+  estimateStopLegDistancesKm,
   filterAndSortRoutes,
   filterRoutesBySeason,
   findRelatedRoutes,
@@ -241,4 +245,71 @@ test("findRelatedRoutes resolves valid unique IDs in order and ignores self or m
     ["karpaz-wild", "kyrenia-ridge"],
   );
   assert.deepEqual(findRelatedRoutes([routeA, routeB], routeB), []);
+});
+
+test("calculateHaversineKm and estimateStopLegDistancesKm compute straight-line stop distances", () => {
+  const kyrenia = { lat: 35.3344, lng: 33.3209 };
+  const bellapais = { lat: 35.3065, lng: 33.3547 };
+  const famagusta = { lat: 35.125, lng: 33.9417 };
+
+  assert.equal(calculateHaversineKm(kyrenia, kyrenia), 0);
+  const leg1 = calculateHaversineKm(kyrenia, bellapais);
+  assert.ok(leg1 > 4 && leg1 < 5, `expected ~4.4 km, got ${leg1}`);
+
+  assert.deepEqual(estimateStopLegDistancesKm([]), []);
+  assert.deepEqual(estimateStopLegDistancesKm([{ coordinates: kyrenia }]), []);
+
+  const legs = estimateStopLegDistancesKm([
+    { coordinates: kyrenia },
+    { coordinates: bellapais },
+    { coordinates: famagusta },
+  ]);
+  assert.equal(legs.length, 2);
+  assert.equal(legs[0], leg1);
+  assert.ok(legs[1] > 50 && legs[1] < 65, `expected ~57 km, got ${legs[1]}`);
+});
+
+test("computeRouteMapBounds calculates bounding box and geographic center", () => {
+  assert.equal(computeRouteMapBounds([]), null);
+
+  const bounds = computeRouteMapBounds([
+    { coordinates: { lat: 35.1, lng: 33.2 } },
+    { coordinates: { lat: 35.5, lng: 33.8 } },
+    { coordinates: { lat: 35.3, lng: 33.4 } },
+  ]);
+  assert.deepEqual(bounds, {
+    minLat: 35.1,
+    maxLat: 35.5,
+    minLng: 33.2,
+    maxLng: 33.8,
+    centerLat: 35.3,
+    centerLng: 33.5,
+  });
+});
+
+test("buildGoogleMapsDirectionsUrl handles empty, single, two-stop, and multi-waypoint routes", () => {
+  assert.equal(buildGoogleMapsDirectionsUrl([]), null);
+
+  const singleUrl = buildGoogleMapsDirectionsUrl([{ coordinates: { lat: 35.3344, lng: 33.3209 } }]);
+  assert.equal(singleUrl, "https://www.google.com/maps/search/?api=1&query=35.3344%2C33.3209");
+
+  const twoStopUrl = buildGoogleMapsDirectionsUrl([
+    { coordinates: { lat: 35.3344, lng: 33.3209 } },
+    { coordinates: { lat: 35.125, lng: 33.9417 } },
+  ]);
+  assert.ok(twoStopUrl);
+  const twoParams = new URL(twoStopUrl).searchParams;
+  assert.equal(twoParams.get("origin"), "35.3344,33.3209");
+  assert.equal(twoParams.get("destination"), "35.125,33.9417");
+  assert.equal(twoParams.get("waypoints"), null);
+  assert.equal(twoParams.get("travelmode"), "driving");
+
+  const multiUrl = buildGoogleMapsDirectionsUrl([
+    { coordinates: { lat: 35.3344, lng: 33.3209 } },
+    { coordinates: { lat: 35.3065, lng: 33.3547 } },
+    { coordinates: { lat: 35.125, lng: 33.9417 } },
+  ]);
+  assert.ok(multiUrl);
+  const multiParams = new URL(multiUrl).searchParams;
+  assert.equal(multiParams.get("waypoints"), "35.3065,33.3547");
 });

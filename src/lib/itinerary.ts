@@ -1,4 +1,16 @@
 import type { Route } from "../types/route.ts";
+import type { Stop } from "../types/stop.ts";
+
+export type StopCoordinates = Stop["coordinates"];
+
+export interface RouteMapBounds {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+  centerLat: number;
+  centerLng: number;
+}
 
 export type RouteCatalogSortKey = "duration" | "distance" | "title";
 
@@ -301,4 +313,98 @@ export function findRelatedRoutes(
   }
 
   return resolved;
+}
+
+const EARTH_RADIUS_KM = 6371;
+
+function toRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
+/**
+ * Compute great-circle (Haversine) distance in kilometres between two GPS coordinates.
+ */
+export function calculateHaversineKm(a: StopCoordinates, b: StopCoordinates): number {
+  const dLat = toRadians(b.lat - a.lat);
+  const dLng = toRadians(b.lng - a.lng);
+  const lat1 = toRadians(a.lat);
+  const lat2 = toRadians(b.lat);
+
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
+  const distance = 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+  return Math.round(distance * 10) / 10;
+}
+
+/**
+ * Compute straight-line distances (km) between consecutive route stops.
+ */
+export function estimateStopLegDistancesKm(stops: readonly Pick<Stop, "coordinates">[]): number[] {
+  if (stops.length < 2) return [];
+  const legs: number[] = [];
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    legs.push(calculateHaversineKm(stops[i].coordinates, stops[i + 1].coordinates));
+  }
+  return legs;
+}
+
+/**
+ * Compute geographic bounding box and midpoint across all stops for centering interactive maps.
+ */
+export function computeRouteMapBounds(stops: readonly Pick<Stop, "coordinates">[]): RouteMapBounds | null {
+  if (stops.length === 0) return null;
+
+  let minLat = stops[0].coordinates.lat;
+  let maxLat = stops[0].coordinates.lat;
+  let minLng = stops[0].coordinates.lng;
+  let maxLng = stops[0].coordinates.lng;
+
+  for (let i = 1; i < stops.length; i += 1) {
+    const { lat, lng } = stops[i].coordinates;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+  }
+
+  return {
+    minLat,
+    maxLat,
+    minLng,
+    maxLng,
+    centerLat: Math.round(((minLat + maxLat) / 2) * 10000) / 10000,
+    centerLng: Math.round(((minLng + maxLng) / 2) * 10000) / 10000,
+  };
+}
+
+/**
+ * Build a multi-stop Google Maps driving directions URL from a route's stop coordinates.
+ */
+export function buildGoogleMapsDirectionsUrl(stops: readonly Pick<Stop, "coordinates">[]): string | null {
+  if (stops.length === 0) return null;
+  const formatPoint = (point: StopCoordinates) => `${point.lat},${point.lng}`;
+
+  if (stops.length === 1) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatPoint(stops[0].coordinates))}`;
+  }
+
+  const origin = formatPoint(stops[0].coordinates);
+  const destination = formatPoint(stops[stops.length - 1].coordinates);
+  const params = new URLSearchParams({
+    api: "1",
+    origin,
+    destination,
+    travelmode: "driving",
+  });
+
+  if (stops.length > 2) {
+    const waypoints = stops
+      .slice(1, -1)
+      .map((stop) => formatPoint(stop.coordinates))
+      .join("|");
+    params.set("waypoints", waypoints);
+  }
+
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
