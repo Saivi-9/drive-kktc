@@ -9,8 +9,12 @@ import SectionTitle from "../../components/ui/SectionTitle";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import {
+  buildGoogleMapsDirectionsUrl,
   buildItineraryFilename,
+  computeRouteMapBounds,
+  estimateRouteFuelCost,
   estimateRouteTotalMinutes,
+  findRelatedRoutes,
   formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
@@ -71,6 +75,13 @@ export default function RouteDetail() {
   };
 
   const polyline = route.stops.map((stop) => [stop.coordinates.lat, stop.coordinates.lng] as [number, number]);
+  const mapBounds = computeRouteMapBounds(route.stops);
+  const mapCenter: [number, number] = mapBounds
+    ? [mapBounds.centerLat, mapBounds.centerLng]
+    : [35.3344, 33.3209];
+  const fuelEstimate = estimateRouteFuelCost(route.distance);
+  const directionsUrl = buildGoogleMapsDirectionsUrl(route.stops);
+  const relatedRoutes = findRelatedRoutes(routes, route);
 
   return (
     <main className="bg-slate-50 text-slate-900">
@@ -145,6 +156,7 @@ export default function RouteDetail() {
                 { label: "Average weather", value: route.weather },
                 { label: "Walking time", value: route.walkingTime },
                 { label: "Total active time", value: formatMinutesLabel(estimateRouteTotalMinutes(route)) },
+                { label: "Estimated fuel", value: `~${fuelEstimate.estimatedLiters.toFixed(1)} L` },
               ].map((item) => (
                 <div key={item.label} className="rounded-3xl bg-slate-50 p-5">
                   <p className="text-sm uppercase tracking-[0.35em] text-slate-500">{item.label}</p>
@@ -163,6 +175,16 @@ export default function RouteDetail() {
               <Button variant="outline" className="w-full" onClick={handleDownloadItinerary}>
                 Download itinerary
               </Button>
+              {directionsUrl && (
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex w-full items-center justify-center rounded-full border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-900 transition hover:border-[#0F4C81] hover:text-[#0F4C81]"
+                >
+                  Open full route in Google Maps
+                </a>
+              )}
               <p className="sr-only" role="status" aria-live="polite">
                 {copyStatus === "copied"
                   ? "Route summary copied to clipboard."
@@ -194,7 +216,7 @@ export default function RouteDetail() {
         <section className="space-y-10">
           <SectionTitle title="Interactive map" subtitle="Stops and highlights" />
           <Card className="overflow-hidden rounded-[2rem] p-0 shadow-xl">
-            <MapContainer center={[route.stops[0].coordinates.lat, route.stops[0].coordinates.lng]} zoom={9} className="h-[520px] w-full">
+            <MapContainer center={mapCenter} zoom={9} className="h-[520px] w-full">
               <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               <Polyline positions={polyline} pathOptions={{ color: "#0F4C81", weight: 4 }} />
               {route.stops.map((stop) => (
@@ -299,14 +321,12 @@ export default function RouteDetail() {
         <section className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
           <SectionTitle title="Related routes" subtitle="Continue exploring" />
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            {routes
-              .filter((item) => route.relatedRouteIds.includes(item.id))
-              .map((item) => (
-                <Link key={item.id} to={`/routes/${item.slug}`} className="rounded-[1.75rem] border border-slate-200 p-6 transition hover:border-[#0F4C81] hover:bg-slate-50">
-                  <p className="text-lg font-semibold text-slate-950">{item.title}</p>
-                  <p className="mt-3 text-sm text-slate-600">{item.category}</p>
-                </Link>
-              ))}
+            {relatedRoutes.map((item) => (
+              <Link key={item.id} to={`/routes/${item.slug}`} className="rounded-[1.75rem] border border-slate-200 p-6 transition hover:border-[#0F4C81] hover:bg-slate-50">
+                <p className="text-lg font-semibold text-slate-950">{item.title}</p>
+                <p className="mt-3 text-sm text-slate-600">{item.category}</p>
+              </Link>
+            ))}
           </div>
         </section>
       </Container>
