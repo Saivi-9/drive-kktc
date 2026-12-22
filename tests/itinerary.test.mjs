@@ -4,6 +4,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   buildItineraryFilename,
   calculateHaversineKm,
+  computeRouteGeoSpanKm,
   computeRouteMapBounds,
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
@@ -14,8 +15,10 @@ import {
   formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
+  formatStopLegLabel,
   parseDistanceKm,
   parseDurationMinutes,
+  summarizeRouteCatalog,
   summarizeStopAccessAndFees,
 } from "../src/lib/itinerary.ts";
 
@@ -312,4 +315,47 @@ test("buildGoogleMapsDirectionsUrl handles empty, single, two-stop, and multi-wa
   assert.ok(multiUrl);
   const multiParams = new URL(multiUrl).searchParams;
   assert.equal(multiParams.get("waypoints"), "35.3065,33.3547");
+});
+
+test("computeRouteGeoSpanKm, formatStopLegLabel, and summarizeRouteCatalog summarize geographic and catalog data", () => {
+  const kyrenia = { lat: 35.3344, lng: 33.3209 };
+  const bellapais = { lat: 35.3065, lng: 33.3547 };
+  const famagusta = { lat: 35.125, lng: 33.9417 };
+
+  assert.equal(computeRouteGeoSpanKm([]), 0);
+  assert.equal(computeRouteGeoSpanKm([{ coordinates: kyrenia }]), 0);
+  const span = computeRouteGeoSpanKm([
+    { coordinates: kyrenia },
+    { coordinates: bellapais },
+    { coordinates: famagusta },
+  ]);
+  assert.ok(span > 60 && span < 70, `expected ~61.5 km, got ${span}`);
+
+  assert.equal(formatStopLegLabel(-1), "0 m");
+  assert.equal(formatStopLegLabel(Number.NaN), "0 m");
+  assert.equal(formatStopLegLabel(0.453), "450 m");
+  assert.equal(formatStopLegLabel(4.44), "4.4 km");
+
+  const secondRoute = {
+    ...sampleRoute,
+    id: "karpaz-wild",
+    category: "Nature",
+    difficulty: "Moderate",
+    distance: "95.5 km",
+    bestSeason: "Year-round",
+    stops: [...sampleRoute.stops, ...sampleRoute.stops],
+  };
+
+  assert.deepEqual(summarizeRouteCatalog([sampleRoute, secondRoute]), {
+    totalRoutes: 2,
+    totalStops: 3,
+    totalDistanceKm: 280.5,
+    categories: ["History & Coast", "Nature"],
+    difficultyCounts: { Easy: 1, Moderate: 1 },
+  });
+
+  assert.deepEqual(
+    filterAndSortRoutes([sampleRoute, secondRoute], { season: "Winter" }).map((r) => r.id),
+    ["karpaz-wild"],
+  );
 });

@@ -11,13 +11,16 @@ import Card from "../../components/ui/Card";
 import {
   buildGoogleMapsDirectionsUrl,
   buildItineraryFilename,
+  computeRouteGeoSpanKm,
   computeRouteMapBounds,
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
+  estimateStopLegDistancesKm,
   findRelatedRoutes,
   formatMinutesLabel,
   formatRouteItineraryMarkdown,
   formatRouteShareSummary,
+  formatStopLegLabel,
 } from "../../lib/itinerary";
 
 const markerIcon = divIcon({
@@ -82,6 +85,8 @@ export default function RouteDetail() {
   const fuelEstimate = estimateRouteFuelCost(route.distance);
   const directionsUrl = buildGoogleMapsDirectionsUrl(route.stops);
   const relatedRoutes = findRelatedRoutes(routes, route);
+  const legDistances = estimateStopLegDistancesKm(route.stops);
+  const geoSpanKm = computeRouteGeoSpanKm(route.stops);
 
   return (
     <main className="bg-slate-50 text-slate-900">
@@ -157,6 +162,7 @@ export default function RouteDetail() {
                 { label: "Walking time", value: route.walkingTime },
                 { label: "Total active time", value: formatMinutesLabel(estimateRouteTotalMinutes(route)) },
                 { label: "Estimated fuel", value: `~${fuelEstimate.estimatedLiters.toFixed(1)} L` },
+                ...(geoSpanKm > 0 ? [{ label: "Direct stop span", value: `${geoSpanKm} km` }] : []),
               ].map((item) => (
                 <div key={item.label} className="rounded-3xl bg-slate-50 p-5">
                   <p className="text-sm uppercase tracking-[0.35em] text-slate-500">{item.label}</p>
@@ -240,12 +246,19 @@ export default function RouteDetail() {
         <section className="space-y-10">
           <SectionTitle title="Route stops" subtitle="Key experiences" />
           <div className="space-y-6">
-            {route.stops.map((stop) => (
+            {route.stops.map((stop, index) => (
               <Card key={stop.id} className="rounded-[2rem] p-0 overflow-hidden shadow-sm">
                 <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
                   <div className="h-80 bg-cover bg-center" style={{ backgroundImage: `url(${stop.image})` }} />
                   <div className="p-8">
-                    <p className="text-sm uppercase tracking-[0.35em] text-[#0F4C81]">{stop.name}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm uppercase tracking-[0.35em] text-[#0F4C81]">{stop.name}</p>
+                      {index > 0 && legDistances[index - 1] !== undefined && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                          ~{formatStopLegLabel(legDistances[index - 1])} from previous stop
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-4 text-lg font-semibold text-slate-950">{stop.description}</p>
                     <div className="mt-6 grid gap-3 sm:grid-cols-2 text-sm text-slate-600">
                       <div className="rounded-3xl bg-slate-50 p-4">
