@@ -18,7 +18,16 @@ export interface RouteCatalogQuery {
   search?: string;
   category?: string;
   difficulty?: string;
+  season?: string;
   sortKey?: RouteCatalogSortKey;
+}
+
+export interface RouteCatalogSummary {
+  totalRoutes: number;
+  totalStops: number;
+  totalDistanceKm: number;
+  categories: string[];
+  difficultyCounts: Record<string, number>;
 }
 
 export interface RouteStopHighlights {
@@ -193,9 +202,10 @@ export function filterAndSortRoutes(
   const search = (query.search ?? "").trim().toLowerCase();
   const category = query.category ?? "All";
   const difficulty = query.difficulty ?? "All";
+  const season = query.season ?? "All";
   const sortKey = query.sortKey ?? "duration";
 
-  return catalog
+  return filterRoutesBySeason(catalog, season)
     .filter((route) => {
       const matchesSearch =
         !search ||
@@ -407,4 +417,57 @@ export function buildGoogleMapsDirectionsUrl(stops: readonly Pick<Stop, "coordin
   }
 
   return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/**
+ * Sum straight-line leg distances across consecutive stops (km, rounded to 1 decimal place).
+ */
+export function computeRouteGeoSpanKm(stops: readonly Pick<Stop, "coordinates">[]): number {
+  const legs = estimateStopLegDistancesKm(stops);
+  if (legs.length === 0) return 0;
+  const total = legs.reduce((sum, leg) => sum + leg, 0);
+  return Math.round(total * 10) / 10;
+}
+
+/**
+ * Format a leg distance in kilometres into a readable metre or kilometre label.
+ */
+export function formatStopLegLabel(distanceKm: number): string {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return "0 m";
+  }
+  if (distanceKm < 1) {
+    const meters = Math.round((distanceKm * 1000) / 10) * 10;
+    return `${meters} m`;
+  }
+  return `${Math.round(distanceKm * 10) / 10} km`;
+}
+
+/**
+ * Aggregate route count, stop count, total distance, categories, and difficulty counts across a catalog.
+ */
+export function summarizeRouteCatalog(catalog: readonly Route[]): RouteCatalogSummary {
+  let totalStops = 0;
+  let totalDistanceKm = 0;
+  const categorySet = new Set<string>();
+  const difficultyCounts: Record<string, number> = {};
+
+  for (const route of catalog) {
+    totalStops += route.stops.length;
+    totalDistanceKm += parseDistanceKm(route.distance);
+    const category = route.category.trim();
+    if (category) categorySet.add(category);
+    const difficulty = route.difficulty.trim();
+    if (difficulty) {
+      difficultyCounts[difficulty] = (difficultyCounts[difficulty] ?? 0) + 1;
+    }
+  }
+
+  return {
+    totalRoutes: catalog.length,
+    totalStops,
+    totalDistanceKm: Math.round(totalDistanceKm * 10) / 10,
+    categories: Array.from(categorySet).sort((a, b) => a.localeCompare(b)),
+    difficultyCounts,
+  };
 }

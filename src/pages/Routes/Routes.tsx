@@ -15,23 +15,35 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 
 const difficulties = ["Easy", "Moderate", "Hard"];
+const seasons = ["All", "Spring", "Summer", "Autumn", "Winter", "Year-round"];
 const categories = Array.from(new Set(routes.map((route) => route.category)));
 
 export default function RoutesPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
+  const [season, setSeason] = useState("All");
   const [showMap, setShowMap] = useState(false);
   const [sortKey, setSortKey] = useState<RouteCatalogSortKey>("duration");
+
+  const hasActiveFilters = search.trim() !== "" || category !== "All" || difficulty !== "All" || season !== "All";
 
   const filteredRoutes = useMemo(() => {
     return filterAndSortRoutes(routes, {
       search,
       category,
       difficulty,
+      season,
       sortKey,
     });
-  }, [search, category, difficulty, sortKey]);
+  }, [search, category, difficulty, season, sortKey]);
+
+  const resetFilters = () => {
+    setSearch("");
+    setCategory("All");
+    setDifficulty("All");
+    setSeason("All");
+  };
 
   return (
     <main className="bg-slate-50 text-slate-900">
@@ -51,16 +63,18 @@ export default function RoutesPage() {
         <div className="mt-12 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="space-y-6">
             <Card className="rounded-[2rem] p-6">
-              <div className="grid gap-4 sm:grid-cols-[1fr_1fr] lg:grid-cols-[1fr_1fr_1fr]">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search routes"
+                  aria-label="Search routes"
                   className="rounded-3xl border border-slate-200 bg-white px-5 py-4 outline-none focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/20"
                 />
                 <select
                   value={category}
                   onChange={(event) => setCategory(event.target.value)}
+                  aria-label="Filter by category"
                   className="rounded-3xl border border-slate-200 bg-white px-5 py-4 outline-none focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/20"
                 >
                   <option>All</option>
@@ -71,6 +85,7 @@ export default function RoutesPage() {
                 <select
                   value={difficulty}
                   onChange={(event) => setDifficulty(event.target.value)}
+                  aria-label="Filter by difficulty"
                   className="rounded-3xl border border-slate-200 bg-white px-5 py-4 outline-none focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/20"
                 >
                   <option>All</option>
@@ -78,14 +93,32 @@ export default function RoutesPage() {
                     <option key={item}>{item}</option>
                   ))}
                 </select>
+                <select
+                  value={season}
+                  onChange={(event) => setSeason(event.target.value)}
+                  aria-label="Filter by season"
+                  className="rounded-3xl border border-slate-200 bg-white px-5 py-4 outline-none focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/20"
+                >
+                  {seasons.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
               </div>
-              <div className="mt-6 flex flex-wrap items-center gap-4">
-                <div className="text-sm text-slate-600">Sort by</div>
-                <Button variant="outline" className={sortKey === "duration" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("duration")}>
-                  Duration
-                </Button>
-                <Button variant="outline" className={sortKey === "distance" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("distance")}>Distance</Button>
-                <Button variant="outline" className={sortKey === "title" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("title")}>Name</Button>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="text-sm text-slate-600">Sort by</div>
+                  <Button variant="outline" className={sortKey === "duration" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("duration")}>
+                    Duration
+                  </Button>
+                  <Button variant="outline" className={sortKey === "distance" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("distance")}>Distance</Button>
+                  <Button variant="outline" className={sortKey === "title" ? "pointer-events-none bg-[#0F4C81] text-white" : ""} onClick={() => setSortKey("title")}>Name</Button>
+                </div>
+                <div className="flex items-center gap-3 text-sm text-slate-600">
+                  <span>Showing {filteredRoutes.length} of {routes.length}</span>
+                  {hasActiveFilters ? (
+                    <Button variant="outline" onClick={resetFilters}>Reset filters</Button>
+                  ) : null}
+                </div>
               </div>
             </Card>
 
