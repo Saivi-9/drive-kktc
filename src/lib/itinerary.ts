@@ -48,6 +48,15 @@ export interface RouteFuelCostEstimate {
   estimatedCost: number;
 }
 
+export type RoutePacingTier = "Quick half-day" | "Full-day scenic" | "Extended expedition";
+
+export interface RoutePacingSummary {
+  totalActiveMinutes: number;
+  distanceKm: number;
+  pacingTier: RoutePacingTier;
+  averageSpeedKmh: number | null;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -469,5 +478,35 @@ export function summarizeRouteCatalog(catalog: readonly Route[]): RouteCatalogSu
     totalDistanceKm: Math.round(totalDistanceKm * 10) / 10,
     categories: Array.from(categorySet).sort((a, b) => a.localeCompare(b)),
     difficultyCounts,
+  };
+}
+
+/**
+ * Classify a route's trip pacing tier and average driving speed from active duration and distance.
+ */
+export function classifyRoutePacing(
+  route: Pick<Route, "drivingTime" | "walkingTime" | "distance">,
+): RoutePacingSummary {
+  const totalActiveMinutes = estimateRouteTotalMinutes(route);
+  const drivingMinutes = parseDurationMinutes(route.drivingTime);
+  const distanceKm = parseDistanceKm(route.distance);
+
+  const pacingTier: RoutePacingTier =
+    totalActiveMinutes <= 240
+      ? "Quick half-day"
+      : totalActiveMinutes <= 420
+        ? "Full-day scenic"
+        : "Extended expedition";
+
+  const averageSpeedKmh =
+    drivingMinutes > 0 && distanceKm > 0
+      ? Math.round((distanceKm / (drivingMinutes / 60)) * 10) / 10
+      : null;
+
+  return {
+    totalActiveMinutes,
+    distanceKm,
+    pacingTier,
+    averageSpeedKmh,
   };
 }
