@@ -4,6 +4,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   buildItineraryFilename,
   calculateHaversineKm,
+  classifyRoutePacing,
   computeRouteGeoSpanKm,
   computeRouteMapBounds,
   estimateRouteFuelCost,
@@ -358,4 +359,34 @@ test("computeRouteGeoSpanKm, formatStopLegLabel, and summarizeRouteCatalog summa
     filterAndSortRoutes([sampleRoute, secondRoute], { season: "Winter" }).map((r) => r.id),
     ["karpaz-wild"],
   );
+});
+
+test("classifyRoutePacing categorizes trip intensity and calculates average driving speed", () => {
+  const halfDay = classifyRoutePacing({
+    drivingTime: "2h",
+    walkingTime: "1h 30m",
+    distance: "100 km",
+  });
+  assert.deepEqual(halfDay, {
+    totalActiveMinutes: 210,
+    distanceKm: 100,
+    pacingTier: "Quick half-day",
+    averageSpeedKmh: 50,
+  });
+
+  const fullDay = classifyRoutePacing({
+    drivingTime: "3h 30m",
+    walkingTime: "2h 30m",
+    distance: "175 km",
+  });
+  assert.equal(fullDay.pacingTier, "Full-day scenic");
+  assert.equal(fullDay.averageSpeedKmh, 50);
+
+  const expedition = classifyRoutePacing({
+    drivingTime: "0m",
+    walkingTime: "8h",
+    distance: "0 km",
+  });
+  assert.equal(expedition.pacingTier, "Extended expedition");
+  assert.equal(expedition.averageSpeedKmh, null);
 });
