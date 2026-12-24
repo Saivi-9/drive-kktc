@@ -7,6 +7,7 @@ import {
   classifyRoutePacing,
   computeRouteGeoSpanKm,
   computeRouteMapBounds,
+  estimateRouteAccessProfile,
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
   estimateStopLegDistancesKm,
@@ -389,4 +390,36 @@ test("classifyRoutePacing categorizes trip intensity and calculates average driv
   });
   assert.equal(expedition.pacingTier, "Extended expedition");
   assert.equal(expedition.averageSpeedKmh, null);
+});
+
+test("estimateRouteAccessProfile aggregates stop access ratio, geo span, and pacing tier", () => {
+  const freeFriendly = {
+    ...sampleRoute,
+    stops: [
+      ...sampleRoute.stops,
+      {
+        ...sampleRoute.stops[0],
+        id: "stop-2",
+        fee: "50 TRY",
+        coordinates: { lat: 35.3065, lng: 33.3547 },
+      },
+    ],
+  };
+
+  const profile = estimateRouteAccessProfile(freeFriendly);
+  assert.equal(profile.totalStops, 2);
+  assert.equal(profile.freeStops, 1);
+  assert.equal(profile.paidStops, 1);
+  assert.equal(profile.freeAccessRatioPct, 50);
+  assert.equal(profile.isFreeEntryFriendly, true);
+  assert.ok(profile.geoSpanKm > 4 && profile.geoSpanKm < 5);
+  assert.equal(profile.pacingTier, "Full-day scenic");
+
+  const emptyProfile = estimateRouteAccessProfile({
+    ...sampleRoute,
+    stops: [],
+  });
+  assert.equal(emptyProfile.freeAccessRatioPct, 0);
+  assert.equal(emptyProfile.isFreeEntryFriendly, false);
+  assert.equal(emptyProfile.geoSpanKm, 0);
 });

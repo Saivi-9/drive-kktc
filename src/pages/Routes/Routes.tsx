@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { routes } from "../../data/routes";
 import {
   classifyRoutePacing,
+  estimateRouteAccessProfile,
   estimateRouteFuelCost,
   filterAndSortRoutes,
   summarizeRouteCatalog,
@@ -206,6 +207,11 @@ export default function RoutesPage() {
                       <span className="inline-flex items-center rounded-3xl bg-[#0F4C81]/10 px-4 py-2 text-sm text-[#0F4C81]">
                         {classifyRoutePacing(route).pacingTier}
                       </span>
+                      {estimateRouteAccessProfile(route).isFreeEntryFriendly ? (
+                        <span className="inline-flex items-center rounded-3xl bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
+                          Free-entry friendly
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>
