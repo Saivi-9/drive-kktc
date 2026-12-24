@@ -57,6 +57,16 @@ export interface RoutePacingSummary {
   averageSpeedKmh: number | null;
 }
 
+export interface RouteAccessProfile {
+  totalStops: number;
+  freeStops: number;
+  paidStops: number;
+  freeAccessRatioPct: number;
+  isFreeEntryFriendly: boolean;
+  geoSpanKm: number;
+  pacingTier: RoutePacingTier;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -508,5 +518,29 @@ export function classifyRoutePacing(
     distanceKm,
     pacingTier,
     averageSpeedKmh,
+  };
+}
+
+/**
+ * Build a combined route access, free-entry ratio, geo-span, and pacing profile for route cards.
+ */
+export function estimateRouteAccessProfile(
+  route: Pick<Route, "stops" | "drivingTime" | "walkingTime" | "distance">,
+): RouteAccessProfile {
+  const highlights = summarizeStopAccessAndFees(route);
+  const freeAccessRatioPct =
+    highlights.totalStops > 0
+      ? Math.round((highlights.freeStops / highlights.totalStops) * 100)
+      : 0;
+  const pacing = classifyRoutePacing(route);
+
+  return {
+    totalStops: highlights.totalStops,
+    freeStops: highlights.freeStops,
+    paidStops: highlights.paidStops,
+    freeAccessRatioPct,
+    isFreeEntryFriendly: highlights.totalStops > 0 && freeAccessRatioPct >= 50,
+    geoSpanKm: computeRouteGeoSpanKm(route.stops),
+    pacingTier: pacing.pacingTier,
   };
 }
