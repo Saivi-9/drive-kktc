@@ -11,6 +11,7 @@ import {
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
   estimateStopLegDistancesKm,
+  evaluateRouteSeasonFit,
   filterAndSortRoutes,
   filterRoutesBySeason,
   findRelatedRoutes,
@@ -422,4 +423,20 @@ test("estimateRouteAccessProfile aggregates stop access ratio, geo span, and pac
   assert.equal(emptyProfile.freeAccessRatioPct, 0);
   assert.equal(emptyProfile.isFreeEntryFriendly, false);
   assert.equal(emptyProfile.geoSpanKm, 0);
+});
+
+test("evaluateRouteSeasonFit classifies ideal, adaptable year-round, and off-peak seasons", () => {
+  const ideal = evaluateRouteSeasonFit(sampleRoute, "Spring");
+  assert.equal(ideal.fitLevel, "ideal");
+  assert.equal(ideal.isYearRound, false);
+  assert.equal(ideal.isFreeEntryFriendly, true);
+
+  const offPeak = evaluateRouteSeasonFit(sampleRoute, "Winter");
+  assert.equal(offPeak.fitLevel, "off-peak");
+  assert.equal(offPeak.targetSeason, "Winter");
+
+  const yearRoundRoute = { ...sampleRoute, bestSeason: "Year-round" };
+  const adaptable = evaluateRouteSeasonFit(yearRoundRoute, "Winter");
+  assert.equal(adaptable.fitLevel, "adaptable");
+  assert.equal(adaptable.isYearRound, true);
 });

@@ -67,6 +67,15 @@ export interface RouteAccessProfile {
   pacingTier: RoutePacingTier;
 }
 
+export type SeasonFitLevel = "ideal" | "adaptable" | "off-peak";
+
+export interface RouteSeasonFit {
+  targetSeason: string;
+  fitLevel: SeasonFitLevel;
+  isYearRound: boolean;
+  isFreeEntryFriendly: boolean;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -542,5 +551,33 @@ export function estimateRouteAccessProfile(
     isFreeEntryFriendly: highlights.totalStops > 0 && freeAccessRatioPct >= 50,
     geoSpanKm: computeRouteGeoSpanKm(route.stops),
     pacingTier: pacing.pacingTier,
+  };
+}
+
+/**
+ * Evaluate how well a route fits a target travel season along with year-round flexibility and free-entry status.
+ */
+export function evaluateRouteSeasonFit(
+  route: Pick<Route, "bestSeason" | "stops" | "drivingTime" | "walkingTime" | "distance">,
+  targetSeason: string,
+): RouteSeasonFit {
+  const normalizedTarget = targetSeason.trim().toLowerCase();
+  const normalizedBest = route.bestSeason.trim().toLowerCase();
+  const isYearRound = normalizedBest.includes("year-round") || normalizedBest.includes("all year");
+  const directMatch = Boolean(normalizedTarget) && normalizedBest.includes(normalizedTarget);
+
+  let fitLevel: SeasonFitLevel = "off-peak";
+  if (!normalizedTarget || normalizedTarget === "all" || directMatch) {
+    fitLevel = "ideal";
+  } else if (isYearRound) {
+    fitLevel = "adaptable";
+  }
+
+  const accessProfile = estimateRouteAccessProfile(route);
+  return {
+    targetSeason: targetSeason.trim() || "All",
+    fitLevel,
+    isYearRound,
+    isFreeEntryFriendly: accessProfile.isFreeEntryFriendly,
   };
 }
