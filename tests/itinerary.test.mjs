@@ -11,6 +11,7 @@ import {
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
   estimateStopLegDistancesKm,
+  evaluateRouteFamilySuitability,
   evaluateRouteSeasonFit,
   filterAndSortRoutes,
   filterRoutesBySeason,
@@ -439,4 +440,25 @@ test("evaluateRouteSeasonFit classifies ideal, adaptable year-round, and off-pea
   const adaptable = evaluateRouteSeasonFit(yearRoundRoute, "Winter");
   assert.equal(adaptable.fitLevel, "adaptable");
   assert.equal(adaptable.isYearRound, true);
+});
+
+test("evaluateRouteFamilySuitability classifies family-friendly, moderate, and adventurous routes", () => {
+  const family = evaluateRouteFamilySuitability(sampleRoute);
+  assert.equal(family.suitabilityTier, "family-friendly");
+  assert.equal(family.isFreeEntryFriendly, true);
+  assert.equal(family.totalActiveMinutes, 405);
+  assert.equal(family.walkingSharePct, 22);
+
+  const moderate = evaluateRouteFamilySuitability({
+    ...sampleRoute,
+    difficulty: "Moderate",
+  });
+  assert.equal(moderate.suitabilityTier, "moderate-pace");
+
+  const adventurous = evaluateRouteFamilySuitability({
+    ...sampleRoute,
+    difficulty: "Challenging",
+    walkingTime: "3h 30m",
+  });
+  assert.equal(adventurous.suitabilityTier, "adventurous");
 });

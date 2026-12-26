@@ -76,6 +76,15 @@ export interface RouteSeasonFit {
   isFreeEntryFriendly: boolean;
 }
 
+export type FamilySuitabilityTier = "family-friendly" | "moderate-pace" | "adventurous";
+
+export interface RouteFamilySuitability {
+  suitabilityTier: FamilySuitabilityTier;
+  walkingSharePct: number;
+  isFreeEntryFriendly: boolean;
+  totalActiveMinutes: number;
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -579,5 +588,34 @@ export function evaluateRouteSeasonFit(
     fitLevel,
     isYearRound,
     isFreeEntryFriendly: accessProfile.isFreeEntryFriendly,
+  };
+}
+
+/**
+ * Assess how suitable a route is for family and casual travelers based on difficulty, walking load, and entry access.
+ */
+export function evaluateRouteFamilySuitability(
+  route: Pick<Route, "difficulty" | "drivingTime" | "walkingTime" | "distance" | "stops">,
+): RouteFamilySuitability {
+  const drivingMinutes = parseDurationMinutes(route.drivingTime);
+  const walkingMinutes = parseDurationMinutes(route.walkingTime);
+  const totalActiveMinutes = drivingMinutes + walkingMinutes;
+  const walkingSharePct =
+    totalActiveMinutes > 0 ? Math.round((walkingMinutes / totalActiveMinutes) * 100) : 0;
+  const accessProfile = estimateRouteAccessProfile(route);
+  const difficulty = route.difficulty.trim().toLowerCase();
+
+  let suitabilityTier: FamilySuitabilityTier = "moderate-pace";
+  if (difficulty === "challenging" || walkingMinutes > 180 || totalActiveMinutes > 540) {
+    suitabilityTier = "adventurous";
+  } else if (difficulty === "easy" && walkingMinutes <= 120) {
+    suitabilityTier = "family-friendly";
+  }
+
+  return {
+    suitabilityTier,
+    walkingSharePct,
+    isFreeEntryFriendly: accessProfile.isFreeEntryFriendly,
+    totalActiveMinutes,
   };
 }
