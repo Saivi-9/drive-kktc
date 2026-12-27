@@ -85,6 +85,15 @@ export interface RouteFamilySuitability {
   totalActiveMinutes: number;
 }
 
+export interface RouteBudgetBreakdown {
+  fuelCost: number;
+  minEntryFeesTry: number;
+  maxEntryFeesTry: number;
+  freeStopCount: number;
+  paidStopCount: number;
+  budgetTier: "budget-friendly" | "moderate" | "premium";
+}
+
 /**
  * Parse a human-readable distance string (e.g. "185 km", "92.5 km") into numeric kilometres.
  */
@@ -617,5 +626,52 @@ export function evaluateRouteFamilySuitability(
     walkingSharePct,
     isFreeEntryFriendly: accessProfile.isFreeEntryFriendly,
     totalActiveMinutes,
+  };
+}
+
+/**
+ * Estimate combined fuel cost and stop entry-fee bounds (TRY) for a route itinerary.
+ */
+export function estimateRouteBudgetBreakdown(
+  route: Pick<Route, "distance" | "stops">,
+  fuelOptions: RouteFuelCostOptions = {},
+): RouteBudgetBreakdown {
+  const fuel = estimateRouteFuelCost(route.distance, fuelOptions);
+  let minEntryFeesTry = 0;
+  let maxEntryFeesTry = 0;
+  let freeStopCount = 0;
+  let paidStopCount = 0;
+
+  for (const stop of route.stops) {
+    const normalizedFee = stop.fee.trim().toLowerCase();
+    if (!normalizedFee || normalizedFee.includes("free")) {
+      freeStopCount += 1;
+      continue;
+    }
+    paidStopCount += 1;
+    const matches = normalizedFee.match(/\d+(?:\.\d+)?/g);
+    if (matches && matches.length > 0) {
+      const nums = matches.map((val) => Number.parseFloat(val)).filter((n) => Number.isFinite(n));
+      if (nums.length > 0) {
+        minEntryFeesTry += Math.min(...nums);
+        maxEntryFeesTry += Math.max(...nums);
+      }
+    }
+  }
+
+  let budgetTier: RouteBudgetBreakdown["budgetTier"] = "moderate";
+  if (maxEntryFeesTry <= 100 && fuel.estimatedCost <= 25) {
+    budgetTier = "budget-friendly";
+  } else if (maxEntryFeesTry >= 350 || fuel.estimatedCost >= 45) {
+    budgetTier = "premium";
+  }
+
+  return {
+    fuelCost: fuel.estimatedCost,
+    minEntryFeesTry: Math.round(minEntryFeesTry * 100) / 100,
+    maxEntryFeesTry: Math.round(maxEntryFeesTry * 100) / 100,
+    freeStopCount,
+    paidStopCount,
+    budgetTier,
   };
 }

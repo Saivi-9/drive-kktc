@@ -8,6 +8,7 @@ import {
   computeRouteGeoSpanKm,
   computeRouteMapBounds,
   estimateRouteAccessProfile,
+  estimateRouteBudgetBreakdown,
   estimateRouteFuelCost,
   estimateRouteTotalMinutes,
   estimateStopLegDistancesKm,
@@ -461,4 +462,28 @@ test("evaluateRouteFamilySuitability classifies family-friendly, moderate, and a
     walkingTime: "3h 30m",
   });
   assert.equal(adventurous.suitabilityTier, "adventurous");
+});
+
+test("estimateRouteBudgetBreakdown aggregates fuel cost and entry-fee ranges", () => {
+  const breakdown = estimateRouteBudgetBreakdown({
+    distance: "100 km",
+    stops: [
+      { fee: "Free" },
+      { fee: "50-100 TRY" },
+      { fee: "150 TRY" },
+    ],
+  });
+  assert.equal(breakdown.freeStopCount, 1);
+  assert.equal(breakdown.paidStopCount, 2);
+  assert.equal(breakdown.minEntryFeesTry, 200);
+  assert.equal(breakdown.maxEntryFeesTry, 250);
+  assert.ok(breakdown.fuelCost > 0);
+  assert.equal(breakdown.budgetTier, "moderate");
+
+  const budgetFriendly = estimateRouteBudgetBreakdown({
+    distance: "40 km",
+    stops: [{ fee: "Free" }, { fee: "Free" }],
+  });
+  assert.equal(budgetFriendly.budgetTier, "budget-friendly");
+  assert.equal(budgetFriendly.maxEntryFeesTry, 0);
 });
